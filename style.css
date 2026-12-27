@@ -302,6 +302,14 @@ dialog button:focus-visible {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
 }
 
+.close:focus-visible {
+  outline: none;
+}
+
+.close:focus-visible svg {
+  stroke-width: 2.25;
+}
+
 .zoom {
   flex: none;
   margin: auto;
