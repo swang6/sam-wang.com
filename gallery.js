@@ -79,10 +79,8 @@ async function loadGallery() {
     try {
       await image.decode();
     } catch {
-      // Keep the alt text and continue the queue if a file is unavailable.
-      const fallback = document.createElement('div');
-      fallback.textContent = image.alt;
-      link.replaceWith(fallback);
+      // Reserve the missing photo's space so the rest of the row stays put.
+      link.replaceWith(document.createElement('div'));
     }
     figure.classList.remove('pending');
     if (queuedStep) changePhoto(queuedStep);
@@ -94,11 +92,12 @@ function showPhoto(image) {
   zoom.setAttribute('aria-pressed', 'false');
   zoom.replaceChildren(image.cloneNode());
   viewer.scrollTo(0, 0);
-  viewerStatus.textContent = image.alt;
+  const caption = image.closest('figure').querySelector('figcaption');
+  viewerStatus.textContent = caption.textContent.trim().replace(/\s+/g, ' ');
 }
 
 function changePhoto(step) {
-  // Failed images have been replaced with text. Keep the rest in gallery order.
+  // Only photos still in the gallery can be opened.
   const images = Array.from(gallery.querySelectorAll('img'));
   const index = images.indexOf(currentImage);
   queuedStep = 0;
