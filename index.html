@@ -10,6 +10,23 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <dialog class="access" aria-label="Gallery password">
+    <form method="dialog">
+      <span class="monogram">SW</span>
+      <div class="password-line">
+        <input type="password" placeholder="Password" aria-label="Password"
+          autocomplete="current-password" autocapitalize="off" autocorrect="off"
+          enterkeyhint="go" autofocus>
+        <button type="submit">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M2 12h19m-7-7 7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+      <p role="alert"></p>
+    </form>
+  </dialog>
+
   <header>
     <a class="monogram" href="#">SW</a>
   </header>
@@ -67,7 +84,7 @@
     </figure>
   </template>
 
-  <dialog aria-label="Enlarged photograph" aria-keyshortcuts="ArrowLeft ArrowRight">
+  <dialog class="viewer" aria-label="Enlarged photograph" aria-keyshortcuts="ArrowLeft ArrowRight">
     <span class="viewer-status" role="status"></span>
     <button type="button" class="close" autofocus>
       <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">

@@ -1,9 +1,53 @@
 const gallery = document.querySelector('main');
-const viewer = document.querySelector('dialog');
+const viewer = document.querySelector('.viewer');
 const zoom = viewer.querySelector('.zoom');
 const viewerStatus = viewer.querySelector('.viewer-status');
 let currentImage = null;
 let queuedStep = 0;
+
+// A courtesy prompt for the static gallery. The photo URLs are still public.
+function requestAccess() {
+  const password = ' '.repeat(4);
+  const cookie = 'sw_gallery=v1';
+  const prompt = document.querySelector('.access');
+  const form = prompt.querySelector('form');
+  const input = form.querySelector('input');
+  const error = form.querySelector('[role="alert"]');
+
+  try {
+    if (document.cookie.split(';').some(item => item.trim() === cookie)) {
+      prompt.remove();
+      return;
+    }
+  } catch {
+    // Browsers that block cookies can still open the gallery for this visit.
+  }
+
+  prompt.addEventListener('cancel', event => event.preventDefault());
+  input.addEventListener('input', () => {
+    error.textContent = '';
+    input.removeAttribute('aria-invalid');
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (input.value !== password) {
+      input.value = '';
+      input.setAttribute('aria-invalid', 'true');
+      error.textContent = 'Incorrect password. Try again.';
+      input.focus();
+      return;
+    }
+
+    try {
+      document.cookie = cookie + '; Max-Age=2592000; Path=/; SameSite=Lax';
+    } catch {
+      // Remembering access is optional.
+    }
+    prompt.close();
+    prompt.remove();
+  });
+  prompt.showModal();
+}
 
 // Size a landscape like one of three 3:2 prints, stepping down on smaller screens.
 function arrangeRows(photos, width) {
@@ -135,6 +179,7 @@ function openPhoto(event) {
   viewer.showModal();
 }
 
+requestAccess();
 loadGallery();
 
 if (viewer.showModal) {
