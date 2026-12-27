@@ -1,2 +1,7 @@
+# Local documentation, including DESIGN.md and PRODUCT.md
 *.md
 *.MD
+
+# Local design tools and Finder files
+/.impeccable/
+.DS_Store
