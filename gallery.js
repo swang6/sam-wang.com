@@ -51,12 +51,11 @@ function requestAccess() {
 
 // Size a landscape like one of three 3:2 prints, stepping down on smaller screens.
 function arrangeRows(photos, width) {
-  const gap = parseFloat(getComputedStyle(gallery).columnGap);
-  const columns = Math.max(1, Math.min(3, Math.floor((width + gap) / (280 + gap))));
-  const targetHeight = (width - (columns - 1) * gap) / (columns * 1.5);
+  const columns = Math.max(1, Math.min(3, Math.floor(width / 288)));
+  const targetHeight = width / (columns * 1.5);
   const order = [];
 
-  // Finish each row independently so adding a photo won't rebalance earlier rows.
+  // Each row fills the gallery at its own height, preserving the original frames.
   let start = 0;
   while (start < photos.length) {
     let end = start;
@@ -66,11 +65,11 @@ function arrangeRows(photos, width) {
 
     while (end < photos.length) {
       const { ratio } = photos[end];
-      const candidate = (width - (end - start) * gap) / (sum + ratio);
+      const candidate = width / (sum + ratio);
       narrowest = Math.min(narrowest, ratio);
       const tooNarrow = candidate * narrowest < 160;
       const worseFit = Math.abs(candidate - targetHeight) > Math.abs(height - targetHeight);
-      if (end > start && (tooNarrow || worseFit)) break;
+      if (end > start && (columns === 1 || tooNarrow || worseFit)) break;
 
       height = candidate;
       sum += ratio;
@@ -82,12 +81,13 @@ function arrangeRows(photos, width) {
     const row = photos.slice(start, end);
     if (row.length === 2 && row[1].figure.hasAttribute('data-first-in-pair')) row.reverse();
 
-    // Fill the last row from the left. On complete rows flex distributes the
-    // last pixel of height to avoid subpixel wrapping.
-    const partial = start > 0 && end === photos.length && height > targetHeight;
+    const partial = start > 0 && end === photos.length && row.length < columns && height > targetHeight;
+    const rowHeight = partial ? targetHeight : height;
     for (const photo of row) {
       const { figure, ratio } = photo;
-      figure.style.flexBasis = (partial ? targetHeight : height - 1) * ratio + 'px';
+      figure.style.height = rowHeight + 'px';
+      // Let flex distribute the final pixel to avoid rounding onto another line.
+      figure.style.flexBasis = (partial ? rowHeight : rowHeight - 1) * ratio + 'px';
       figure.style.flexGrow = partial ? 0 : 10 * ratio;
       const slot = gallery.children[order.length];
       if (slot !== figure) gallery.insertBefore(figure, slot);
@@ -110,7 +110,6 @@ function preparePhoto(figure) {
   }
 
   // Reserve the space before moving a new photo out of the inert template.
-  figure.style.setProperty('--ratio', ratio);
   if (!figure.isConnected) {
     figure.classList.add('pending');
     image.removeAttribute('src');
@@ -128,9 +127,14 @@ async function loadGallery() {
     gallery.classList.add('series');
     const totalRatio = photos.reduce((sum, photo) => sum + photo.ratio, 0);
     gallery.style.setProperty('--spread-width', totalRatio * 78 + 'svh');
-    const layout = () => arrangeRows(photos, gallery.getBoundingClientRect().width);
-    loadOrder = layout();
-    window.addEventListener('resize', layout);
+    let width = gallery.getBoundingClientRect().width;
+    loadOrder = arrangeRows(photos, width);
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      // Changing the row heights also resizes the observed gallery.
+      requestAnimationFrame(() => arrangeRows(photos, width));
+    }).observe(gallery);
   }
 
   for (const { figure, link, image, source } of loadOrder) {
