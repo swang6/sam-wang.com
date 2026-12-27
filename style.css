@@ -147,9 +147,9 @@ footer {
 /* Keep whole photographs together in rows of equal image height. */
 
 .series {
-  --margin: clamp(2rem, 4vw, 4.5rem);
-  padding-bottom: var(--margin);
+  padding-block: 1.5rem;
   flex-flow: row wrap;
+  justify-content: flex-start;
   align-items: flex-start;
   align-content: center;
   width: min(91cqi, 100rem, max(30rem, var(--spread-width)));
@@ -158,7 +158,6 @@ footer {
 }
 
 .series figure {
-  flex-grow: calc(10 * var(--ratio));
   min-width: 0;
 }
 
@@ -177,6 +176,7 @@ footer {
 
 @media (max-width: 600px) {
   .series {
+    padding-top: 0.5rem;
     width: calc(100cqi - 2 * var(--gutter));
   }
 }

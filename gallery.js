@@ -5,39 +5,53 @@ const viewerStatus = viewer.querySelector('.viewer-status');
 let currentImage = null;
 let queuedStep = 0;
 
-// Find row breaks for the entire series, so the last row fits as well as the first.
+// Size a landscape like one of three 3:2 prints, stepping down on smaller screens.
 function arrangeRows(photos, width) {
   const gap = parseFloat(getComputedStyle(gallery).columnGap);
-  const targetHeight = Math.min(460, Math.max(280, width * 0.31));
-  const rows = [{ cost: 0 }];
+  const columns = Math.max(1, Math.min(3, Math.floor((width + gap) / (280 + gap))));
+  const targetHeight = (width - (columns - 1) * gap) / (columns * 1.5);
+  const order = [];
 
-  for (let end = 1; end <= photos.length; end++) {
+  // Finish each row independently so adding a photo won't rebalance earlier rows.
+  let start = 0;
+  while (start < photos.length) {
+    let end = start;
     let sum = 0;
     let narrowest = Infinity;
-    let best = { cost: Infinity };
+    let height = Infinity;
 
-    for (let start = end - 1; start >= 0 && end - start <= 5; start--) {
-      sum += photos[start].ratio;
-      narrowest = Math.min(narrowest, photos[start].ratio);
-      const height = (width - (end - start - 1) * gap) / sum;
-      if (end - start > 1 && height * narrowest < 160) break;
+    while (end < photos.length) {
+      const { ratio } = photos[end];
+      const candidate = (width - (end - start) * gap) / (sum + ratio);
+      narrowest = Math.min(narrowest, ratio);
+      const tooNarrow = candidate * narrowest < 160;
+      const worseFit = Math.abs(candidate - targetHeight) > Math.abs(height - targetHeight);
+      if (end > start && (tooNarrow || worseFit)) break;
 
-      const cost = rows[start].cost + Math.log(height / targetHeight) ** 2;
-      if (cost < best.cost) best = { cost, start, height };
+      height = candidate;
+      sum += ratio;
+      end++;
+      if (height <= targetHeight) break;
     }
-    rows.push(best);
-  }
 
-  // Leave a pixel of height for flex to distribute proportionally. This keeps
-  // subpixel rounding from wrapping the last image onto a new line.
-  for (let end = photos.length; end > 0;) {
-    const { start, height } = rows[end];
-    for (let i = start; i < end; i++) {
-      const { figure, ratio } = photos[i];
-      figure.style.flexBasis = (height - 1) * ratio + 'px';
+    // In a pair, the photographer can choose which image goes on the left.
+    const row = photos.slice(start, end);
+    if (row.length === 2 && row[1].figure.hasAttribute('data-first-in-pair')) row.reverse();
+
+    // Fill the last row from the left. On complete rows flex distributes the
+    // last pixel of height to avoid subpixel wrapping.
+    const partial = start > 0 && end === photos.length && height > targetHeight;
+    for (const photo of row) {
+      const { figure, ratio } = photo;
+      figure.style.flexBasis = (partial ? targetHeight : height - 1) * ratio + 'px';
+      figure.style.flexGrow = partial ? 0 : 10 * ratio;
+      const slot = gallery.children[order.length];
+      if (slot !== figure) gallery.insertBefore(figure, slot);
+      order.push(photo);
     }
-    end = start;
+    start = end;
   }
+  return order;
 }
 
 function preparePhoto(figure) {
@@ -65,16 +79,17 @@ async function loadGallery() {
   const remaining = document.querySelector('#more-photos').content;
   const figures = [gallery.querySelector('figure'), ...remaining.querySelectorAll('figure')];
   const photos = figures.map(preparePhoto);
+  let loadOrder = photos;
   if (photos.length > 1) {
     gallery.classList.add('series');
     const totalRatio = photos.reduce((sum, photo) => sum + photo.ratio, 0);
     gallery.style.setProperty('--spread-width', totalRatio * 78 + 'svh');
     const layout = () => arrangeRows(photos, gallery.getBoundingClientRect().width);
-    layout();
+    loadOrder = layout();
     window.addEventListener('resize', layout);
   }
 
-  for (const { figure, link, image, source } of photos) {
+  for (const { figure, link, image, source } of loadOrder) {
     if (!image.hasAttribute('src')) image.src = source;
     try {
       await image.decode();
